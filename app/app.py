@@ -7,13 +7,24 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from app.data_loader import (
-    load_m57_results,
-    load_malmem_data,
-    load_process_graph,
-    prepare_candidates,
-    rows_for_event,
-)
+if __package__:
+    from .data_loader import (
+        load_m57_results,
+        load_malmem_data,
+        load_process_graph,
+        prepare_candidates,
+        rows_for_event,
+    )
+else:
+    # Streamlit executes this file as a script; its directory may shadow the
+    # ``app`` package, so resolve the loader as a sibling module in that mode.
+    from data_loader import (
+        load_m57_results,
+        load_malmem_data,
+        load_process_graph,
+        prepare_candidates,
+        rows_for_event,
+    )
 from src.data.malmem_data import split_malmem_data
 
 
