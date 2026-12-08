@@ -1,12 +1,23 @@
+import numpy as np
+import pandas as pd
+
+
 def test_malmem_explanation_returns_top_features():
-    from src.data.malmem_data import split_malmem_data
     from src.models.malmem_model import train_malmem_model
     from src.models.malmem_shap import explain_malmem_model
     from src.models.malmem_explanation import generate_malmem_explanations
 
-    X_train, X_test, y_train, y_test = split_malmem_data(
-        test_size=0.2,
-        random_state=42,
+    rng = np.random.default_rng(13)
+    X_train = pd.DataFrame(
+        rng.normal(size=(128, 55)),
+        columns=[f"feature_{index}" for index in range(55)],
+    )
+    y_train = pd.Series(
+        np.where(
+            X_train["feature_0"] + 0.3 * X_train["feature_1"] > 0,
+            "Malware",
+            "Benign",
+        )
     )
 
     model = train_malmem_model(
@@ -15,7 +26,7 @@ def test_malmem_explanation_returns_top_features():
         random_state=42,
     )
 
-    X_sample = X_test.head(10)
+    X_sample = X_train.head(10)
 
     shap_values = explain_malmem_model(
         model,

@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from src.explainability.graph_shap import (
     MODEL_FEATURES,
@@ -105,3 +106,21 @@ def test_graph_shap_logical_event_ids_are_unique():
     df = pd.read_csv(SHAP_OUTPUT)
 
     assert df["logical_event_id"].is_unique
+
+
+def test_figure9_global_importance_matches_verified_shap_export():
+    df = pd.read_csv(SHAP_OUTPUT)
+    global_importance = {
+        feature: pd.to_numeric(df[f"shap_{feature}"]).abs().mean()
+        for feature in MODEL_FEATURES
+    }
+
+    assert global_importance["process_changed"] == pytest.approx(
+        0.2772395530, abs=5e-10
+    )
+    assert global_importance["command_line_count"] == pytest.approx(
+        0.2068992228, abs=5e-10
+    )
+    assert global_importance["child_count"] == pytest.approx(
+        0.1888982366, abs=5e-10
+    )

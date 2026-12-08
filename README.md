@@ -1,453 +1,111 @@
 # ForensiXplain
 
-## An Evidence-Grounded Explainable Framework for Temporal Reconstruction and Anomaly Detection in Digital Forensics
+**ForensiXplain: An Explainable Timeline Reconstruction and Anomaly Detection Framework for Digital Forensic Investigations** is a research prototype for converting extracted memory-forensics observations into timelines and process graphs, ranking unusual events, and linking selected events to evidence records.
 
-ForensiXplain is a research-oriented digital forensics framework designed to transform heterogeneous forensic artifacts into a structured temporal representation, detect anomalous event patterns, connect anomalies back to forensic evidence, and generate investigator-readable explanations.
+The project is not yet ready for a research submission. The M57-Jean workflow has saved outputs and automated tests, but its anomaly scores are unsupervised, MalMem source-isolated evaluation is blocked by missing sample identifiers, OpTC telemetry is absent, runtime measurements are incomplete, and there is no manuscript in the repository.
 
-The project combines **digital forensics, temporal event reconstruction, graph-based representation, unsupervised anomaly detection, and explainable AI**.
+## Current implementation
 
----
+- M57-Jean normalization for pre-extracted Volatility CSVs: `pslist`, `pstree`, `cmdline`, `dlllist`, and `malfind`.
+- Timestamped and logical timeline construction, temporal features, Isolation Forest scoring, process graph construction, graph features, and graph-aware anomaly scores.
+- Temporal and graph SHAP exports, evidence attribution, investigator explanations, baseline comparison, fusion, ablation, and robustness analysis code.
+- A read-only Streamlit investigator dashboard for the current event-level outputs.
+- Automated tests for data handling, score reproduction, fusion behavior, evaluation safeguards, output schemas, and dashboard startup.
 
-## Research Question
+The normalizer does not currently ingest the extracted `netscan.csv` or `netstat.csv` files. It accepts pre-extracted UTF-16 CSV files; it does not acquire or parse a raw memory image.
 
-> **Can heterogeneous digital forensic artifacts be transformed into an explainable temporal knowledge graph that automatically detects anomalous event sequences and provides evidence-grounded explanations for investigators?**
+## Research interpretation
 
----
+### M57-Jean
 
-## Project Objectives
+M57-Jean has no verified event-level anomaly labels in this repository. The 47 logical events and their anomaly scores are an unsupervised retrospective case analysis. Temporal features include future-window context; graph features use the complete reconstructed graph; some fusion experiments normalize scores over the full cohort. These outputs do not establish classification accuracy, causality, online detection, or malicious intent.
 
-ForensiXplain aims to:
+### MalMem2022
 
-1. Extract structured observations from heterogeneous forensic artifacts.
-2. Normalize forensic observations into a unified event schema.
-3. Reconstruct chronological timelines while preserving timestamp confidence.
-4. Represent relationships between processes and forensic artifacts as a temporal graph.
-5. Detect anomalous process and event patterns using unsupervised machine learning.
-6. Explain anomaly scores using SHAP.
-7. Link anomalous events back to their supporting forensic evidence.
-8. Generate investigator-readable explanations without treating anomaly scores as proof of malicious activity.
-9. Provide a reproducible research pipeline suitable for academic evaluation.
+MalMem2022 is a separate sample-level classification dataset; its labels do not map to M57 logical events. The local CSV has 58,596 rows and 55 numeric features. In this copy, all 29,298 benign rows use the same generic `Filename` value, so the code refuses to create a source-isolated train/test split. Do not report held-out accuracy, precision, recall, or F1 from this copy until valid sample/source identifiers and a split manifest are available.
 
----
+The committed Figure 13 metrics are historical artifacts, not verified model output. The current Figure 13 generator requires saved test predictions and a source-group split manifest and fails without them.
 
-# Architecture
+### OpTC
 
-```text
-                 Digital Forensic Sources
-                          |
-        +-----------------+-----------------+
-        |                 |                 |
-       Disk             Memory            Logs
-        |                 |                 |
-        +-----------------+-----------------+
-                          |
-                   Artifact Extraction
-                          |
-                   Event Normalization
-                          |
-                 Unified Event Schema
-                          |
-              +-----------+-----------+
-              |                       |
-          Timeline               Evidence
-          Reconstruction          Provenance
-              |                       |
-              +-----------+-----------+
-                          |
-                Temporal Knowledge
-                     Graph
-                          |
-             +------------+------------+
-             |                         |
-       Temporal Features         Graph Features
-             |                         |
-             +------------+------------+
-                          |
-                Unsupervised Anomaly
-                     Detection
-                          |
-                 +--------+--------+
-                 |                 |
-                SHAP          Evidence
-                 |            Attribution
-                 |                 |
-                 +--------+--------+
-                          |
-                Investigator Explanation
-                          |
-                  Human-in-the-Loop
-```
+The repository has the Red Team ground-truth PDF but no host telemetry or event-level label mapping. Supervised evaluation is not ready.
 
----
+## Setup
 
-# Core Pipeline
-
-ForensiXplain follows a structured research pipeline:
-
-```text
-Forensic Artifacts
-        ↓
-Artifact Extraction
-        ↓
-Event Normalization
-        ↓
-Temporal Reconstruction
-        ↓
-Temporal Knowledge Graph
-        ↓
-Feature Engineering
-        ↓
-Unsupervised Anomaly Detection
-        ↓
-SHAP-Based Explanation
-        ↓
-Evidence Attribution
-        ↓
-Investigator-Readable Explanation
-```
-
----
-
-# Key Components
-
-## 1. Artifact Extraction
-
-The framework processes heterogeneous digital forensic artifacts and extracts structured observations from available forensic sources.
-
-Potential sources include:
-
-* Disk artifacts
-* Memory artifacts
-* System logs
-* Process information
-* File-system activity
-* Network-related artifacts
-* Other forensic evidence sources
-
----
-
-## 2. Event Normalization
-
-Forensic observations from different sources are converted into a common event representation.
-
-A normalized event can contain information such as:
-
-```text
-Event ID
-Timestamp
-Timestamp Confidence
-Event Type
-Process
-Artifact
-Source
-Action
-Evidence Reference
-```
-
-This allows evidence from different forensic sources to be analyzed within a unified representation.
-
----
-
-## 3. Temporal Reconstruction
-
-The framework reconstructs the sequence of forensic events chronologically.
-
-The reconstruction process considers:
-
-* Event timestamps
-* Timestamp confidence
-* Event ordering
-* Process relationships
-* Artifact relationships
-* Cross-source temporal relationships
-
-The goal is to produce a timeline that preserves the uncertainty inherent in forensic timestamps.
-
----
-
-## 4. Temporal Knowledge Graph
-
-Normalized events are represented as a temporal knowledge graph.
-
-The graph captures relationships between entities such as:
-
-```text
-Process
-   |
-   +----> Event
-   |
-   +----> File
-   |
-   +----> Network Artifact
-   |
-   +----> System Artifact
-```
-
-Temporal relationships allow the framework to represent not only **what happened**, but also **when it happened and how events are related**.
-
----
-
-## 5. Feature Engineering
-
-Features are extracted from reconstructed events and graph structures.
-
-These may include:
-
-* Temporal features
-* Event frequency
-* Process behavior
-* Event sequences
-* Graph connectivity
-* Process-artifact relationships
-* Structural graph characteristics
-
-The resulting feature representation is used for anomaly detection.
-
----
-
-## 6. Unsupervised Anomaly Detection
-
-ForensiXplain uses unsupervised machine learning to identify unusual event and process patterns.
-
-The anomaly detection component is intended to identify observations that differ from established behavioral patterns.
-
-An anomaly score represents **unusualness**, not proof of malicious activity.
-
----
-
-## 7. Explainable AI with SHAP
-
-SHAP is used to analyze the contribution of individual features to model outputs.
-
-This helps answer questions such as:
-
-* Why was an event considered anomalous?
-* Which features contributed most to the anomaly score?
-* Which behavioral characteristics distinguish the event from other observations?
-
-The objective is to make machine-learning outputs more interpretable to forensic investigators.
-
----
-
-## 8. Evidence Attribution
-
-Detected anomalies are connected back to the forensic evidence that supports the corresponding events.
-
-This creates an evidence chain:
-
-```text
-Anomaly
-   ↓
-Anomalous Event
-   ↓
-Process / Artifact Relationship
-   ↓
-Source Evidence
-   ↓
-Forensic Artifact
-```
-
-This evidence-grounded design helps investigators inspect the underlying evidence rather than relying solely on a machine-learning score.
-
----
-
-## 9. Investigator-Readable Explanation
-
-The final stage converts the analytical results into explanations that can be interpreted by investigators.
-
-An explanation may contain:
-
-```text
-Observed Event
-        ↓
-Why It Is Unusual
-        ↓
-Important Contributing Features
-        ↓
-Supporting Evidence
-        ↓
-Temporal Context
-```
-
-The framework is designed to support investigators rather than replace human forensic judgment.
-
----
-
-# Research Principles
-
-ForensiXplain follows several important principles:
-
-### Evidence Grounding
-
-Explanations should be connected to the underlying forensic evidence.
-
-### Temporal Awareness
-
-Events should be interpreted in their chronological and contextual sequence.
-
-### Explainability
-
-Anomaly detection results should provide interpretable reasons rather than unexplained scores.
-
-### Human-in-the-Loop Analysis
-
-The framework supports investigators in evaluating evidence and analytical results.
-
-### Reproducibility
-
-The research pipeline is intended to be reproducible for academic experimentation and evaluation.
-
-### Conservative Interpretation
-
-An anomalous event should not automatically be interpreted as malicious activity. Additional forensic evidence and investigator assessment are required.
-
----
-
-# Project Structure
-
-The repository is organized around the research pipeline and supporting resources.
-
-A typical structure is:
-
-```text
-ForensiXplain-Project/
-│
-├── configs/
-│   └── Configuration files
-│
-├── data/
-│   └── Datasets and forensic artifacts
-│
-├── results/
-│   └── Experimental results
-│
-├── src/
-│   └── Source code
-│
-├── .gitignore
-├── README.md
-└── requirements.txt
-```
-
-The exact structure may evolve as the research implementation develops.
-
----
-
-# Environment Setup
-
-## 1. Clone the Repository
-
-```bash
-git clone https://github.com/iamanshulhere/ForensiXplain-Project.git
-cd ForensiXplain-Project
-```
-
-## 2. Create a Virtual Environment
-
-### Windows
+The test environment used Python 3.12.7. `requirements.txt` lists dependencies but does not pin their versions, so it is not a lockfile.
 
 ```powershell
 python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-Activate it:
+Datasets and extracted evidence are intentionally excluded from Git. For local M57 processing, place the supported Volatility CSV outputs under `data/extracted/M57-Jean/memory/`. For MalMem, place the dataset at `datasets/MalMem2022/MalMem2022.csv`. Do not commit source datasets, memory images, telemetry, credentials, or private case material.
+
+The local MalMem file used in this execution had SHA-256 `cc7a637a174ffe797e0af0375bce3c09561f0dc8b8115c0a6292718034f5012a`. Because it is ignored by Git, a clean clone will not have this data.
+
+## Tests and dashboard
+
+Run the complete suite:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+python -m pytest -q
 ```
 
-### Linux / macOS
+Launch the investigator dashboard:
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
+```powershell
+streamlit run app/app.py
 ```
 
-## 3. Install Dependencies
+The dashboard reads saved outputs; it does not train models or regenerate figures. Temporal and graph scores are ranked within their own detector because their scales differ. Candidate explanations and evidence are joined by `logical_event_id`. MalMem metrics are not displayed when a defensible source-isolated split cannot be created.
 
-```bash
-pip install -r requirements.txt
+## Reproducing M57 outputs
+
+The following commands run the implemented stages in order. They write to the repository's existing `data/` and `results/` locations; use a clean copy or back up current outputs before rerunning them.
+
+```powershell
+python -m src.normalization.memory_normalizer
+python -m src.timeline.timeline_builder
+python -m src.temporal.logical_timeline
+python -m src.temporal.temporal_features
+python -m src.anomaly.temporal_isolation_forest
+python -m src.graph.temporal_graph
+python -m src.anomaly.graph_features
+python -m src.anomaly.graph_isolation_forest
+python -m src.explainability.temporal_shap
+python -m src.explainability.graph_shap
+python -m src.explainability.temporal_evidence_attribution
+python -m src.explainability.graph_evidence_attribution
+python -m src.explainability.temporal_explanation_generator
+python -m src.explainability.graph_explanation_generator
 ```
 
----
+Evaluation entry points on this branch include:
 
-# Git Contribution Workflow
-
-For contributors working on the project:
-
-```bash
-git checkout -b feature/your-feature-name
+```powershell
+python -m src.evaluation.generate_table6
+python -m src.evaluation.generate_table7
+python -m src.evaluation.ground_truth_evaluation
+python -m src.evaluation.ablation_study
+python -m src.evaluation.phase10_robustness
 ```
 
-Make the required changes, then:
+`phase10_robustness` performs a parameter sensitivity sweep. The existing Table 9 benchmark is incomplete and its saved raw and paper-ready tables disagree; do not cite its current measurements as final results. The MalMem Figure 13 generator is expected to stop until verified held-out predictions and a split manifest exist.
 
-```bash
-git status
-git add .
-git commit -m "Describe your change"
-git push -u origin feature/your-feature-name
-```
+## Fusion and explanation files
 
-After pushing the branch, create a Pull Request for review.
+The repository contains more than one fusion experiment. Table 6 and Table 7 use an existing raw-score combination; the controlled fusion artifacts use normalized temporal and graph-only scores over a shared cohort and include alpha values 0, 0.25, 0.5, 0.75, and 1. They answer different ranking questions and should not be described as a single identical model.
 
----
+Figure 9 global importance is calculated from `results/M57-Jean/graph_shap_explanations.csv`. The current saved output reproduces mean absolute values of 0.2772395530 for `process_changed`, 0.2068992228 for `command_line_count`, and 0.1888982366 for `child_count`. Graph SHAP's attribution target still needs alignment with the exact anomaly score before claiming the values explain the reported decision score.
 
-# Current Research Direction
+## Reproduction and limitations documents
 
-The project focuses on developing an integrated pipeline that connects:
+- [Implementation status](IMPLEMENTATION_STATUS.md)
+- [Research validation report](RESEARCH_VALIDATION_REPORT.md)
+- [Remaining work](REMAINING_WORK.md)
+- [Branch audit](BRANCH_AUDIT.md)
+- [Final completion report](FINAL_COMPLETION_REPORT.md)
 
-```text
-Digital Forensics
-       +
-Temporal Reconstruction
-       +
-Knowledge Graphs
-       +
-Anomaly Detection
-       +
-Explainable AI
-       +
-Evidence Attribution
-       =
-ForensiXplain
-```
-
-The intended outcome is a research framework capable of connecting **raw forensic observations → temporal events → graph relationships → anomaly detection → explanations → supporting evidence**.
-
----
-
-# Disclaimer
-
-ForensiXplain is a research-oriented framework.
-
-Anomaly detection results should be treated as analytical indicators rather than definitive conclusions about malicious activity. Final interpretation should consider the underlying forensic evidence, temporal context, model limitations, and investigator judgment.
-
----
-
-# Project Status
-
-🚧 **Research and Development**
-
-The framework is under active development. Components, datasets, experiments, and implementation details may change as the research progresses.
-
----
-
-# Contributors
-
-Contributions to the project are tracked through Git history and GitHub.
-
-To contribute:
-
-1. Clone the repository.
-2. Create a feature branch.
-3. Implement your changes.
-4. Commit the changes using your GitHub-associated identity.
-5. Push the branch.
-6. Submit a Pull Request.
-
----
-
-# License
-
-License information will be added as the project is finalized.
-     
+Treat anomaly scores and SHAP contributions as investigative leads. Confirm conclusions against the source evidence and preserve the limitations documented in the research validation report.

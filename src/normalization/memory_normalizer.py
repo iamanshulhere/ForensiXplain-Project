@@ -1,7 +1,13 @@
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
+import tempfile
+
 import pandas as pd
 
-from event_schema import ForensicEvent
+if __package__:
+    from .event_schema import ForensicEvent
+else:
+    from event_schema import ForensicEvent
 
 
 CASE_ID = "M57-Jean"
@@ -39,6 +45,22 @@ def normalize_timestamp(value):
     return timestamp.isoformat()
 
 
+def normalize_process_id(value, field_name="process ID"):
+    """Return a nullable integer PID without truncating malformed values."""
+    value = clean_value(value)
+    if value is None:
+        return None
+
+    try:
+        numeric = Decimal(value)
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid {field_name}: {value!r}") from exc
+
+    if not numeric.is_finite() or numeric != numeric.to_integral_value() or numeric < 0:
+        raise ValueError(f"Invalid {field_name}: {value!r}")
+    return int(numeric)
+
+
 def load_csv(filename):
     path = INPUT_DIR / filename
 
@@ -51,8 +73,10 @@ def load_csv(filename):
         print(f"[OK] Loaded {filename}: {len(df)} rows")
         return df
     except Exception as exc:
-        print(f"[ERROR] Could not read {filename}: {exc}")
-        return pd.DataFrame()
+        raise ValueError(
+            f"Could not parse existing evidence file {path}; refusing to "
+            "silently omit its observations."
+        ) from exc
 
 
 def normalize_pslist(df, events):
@@ -87,8 +111,8 @@ def normalize_pslist(df, events):
             action="process_start",
 
             process=process,
-            process_id=int(pid) if pid else None,
-            parent_process_id=int(ppid) if ppid else None,
+            process_id=normalize_process_id(pid, "PID"),
+            parent_process_id=normalize_process_id(ppid, "PPID"),
 
             evidence_id=evidence_id,
 
@@ -121,7 +145,7 @@ def normalize_pstree(df, events):
             row.get("CreateTime")
         )
 
-        if not pid or not ppid:
+        if pid is None or ppid is None:
             continue
 
         evidence_id = f"{CASE_ID}-MEM-PSTREE-{index}"
@@ -144,8 +168,8 @@ def normalize_pstree(df, events):
             action="parent_of",
 
             process=process,
-            process_id=int(pid),
-            parent_process_id=int(ppid),
+            process_id=normalize_process_id(pid, "PID"),
+            parent_process_id=normalize_process_id(ppid, "PPID"),
 
             relationship="parent_of",
 
@@ -195,7 +219,7 @@ def normalize_cmdline(df, events):
             action="observed",
 
             process=process,
-            process_id=int(pid) if pid else None,
+            process_id=normalize_process_id(pid, "PID"),
 
             command_line=command_line,
 
@@ -245,7 +269,7 @@ def normalize_dlllist(df, events):
             action="loaded",
 
             process=process,
-            process_id=int(pid) if pid else None,
+            process_id=normalize_process_id(pid, "PID"),
 
             file=dll_name,
             file_path=dll_path,
@@ -301,7 +325,7 @@ def normalize_malfind(df, events):
             action="suspicious_region_observed",
 
             process=process,
-            process_id=int(pid) if pid else None,
+            process_id=normalize_process_id(pid, "PID"),
 
             file_path=(
                 f"{start_vpn} - {end_vpn}"
@@ -323,12 +347,25 @@ def normalize_malfind(df, events):
 
 
 def main():
-
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
     events = []
 
     print("\n=== ForensiXplain Memory Normalization ===\n")
+
+    supported_inputs = [
+        INPUT_DIR / filename
+        for filename in (
+            "pslist.csv",
+            "pstree.csv",
+            "cmdline.csv",
+            "dlllist.csv",
+            "malfind.csv",
+        )
+    ]
+    if not any(path.exists() for path in supported_inputs):
+        raise FileNotFoundError(
+            f"No supported Volatility CSV inputs found in {INPUT_DIR}; "
+            "existing normalized output was left untouched."
+        )
 
     pslist = load_csv("pslist.csv")
     pstree = load_csv("pstree.csv")
@@ -348,7 +385,26 @@ def main():
 
     output_path = OUTPUT_DIR / "events.csv"
 
-    output.to_csv(output_path, index=False)
+    # Publish only after every present input parsed and normalized. A failed
+    # input read or output write cannot truncate the previous result.
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            suffix=".tmp",
+            prefix="events-",
+            dir=OUTPUT_DIR,
+            delete=False,
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            output.to_csv(temporary_file, index=False)
+        temporary_path.replace(output_path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
     print("\n=== Normalization Complete ===")
     print(f"Total events: {len(output)}")

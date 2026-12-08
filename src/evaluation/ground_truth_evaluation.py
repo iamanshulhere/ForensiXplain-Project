@@ -14,15 +14,10 @@ import numpy as np
 import pandas as pd
 
 from src.evaluation.dataset_label_mapping import (
-    DATASET_REGISTRY,
     get_dataset_metadata,
-    normalize_binary_labels,
-)
-from src.evaluation.evaluation_protocol import (
-    SupervisedMetrics,
-    compute_supervised_metrics,
 )
 from src.evaluation.model_comparison import load_and_compare_models
+from src.visualization.generate_figure13 import load_verified_metrics
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -78,10 +73,12 @@ def run_ground_truth_evaluation(
     ]
 
     if dataset_name == "M57-Jean":
-        # Unsupervised scenario evaluation
-        temporal_path = target_dir / "temporal_anomalies.csv"
-        graph_path = target_dir / "graph_anomalies.csv"
-        fused_path = target_dir / "fused_anomalies.csv"
+        # Unsupervised scenario evaluation. Keep inputs separate from the
+        # destination so callers can write into a temporary directory.
+        source_results_dir = PROJECT_ROOT / "results" / dataset_name
+        temporal_path = source_results_dir / "temporal_anomalies.csv"
+        graph_path = source_results_dir / "graph_anomalies.csv"
+        fused_path = source_results_dir / "fused_anomalies.csv"
 
         comp_df, summary_df, comp_report = load_and_compare_models(
             temporal_path=temporal_path,
@@ -120,40 +117,35 @@ def run_ground_truth_evaluation(
         evaluation_summary["evaluation_results"] = comp_df.to_dict(orient="records")
 
     elif dataset_name == "MalMem2022":
-        # Tabular binary malware memory evaluation
-        malmem_csv = PROJECT_ROOT / "datasets" / "MalMem2022" / "MalMem2022.csv"
-        if not malmem_csv.exists():
-            raise FileNotFoundError(f"MalMem2022 dataset missing: {malmem_csv}")
-
-        df = pd.read_csv(malmem_csv)
-        y_true = normalize_binary_labels(df["Class"], positive_value="Malware", negative_value="Benign")
-
-        # Evaluate existing MalMem model outputs if present
-        eval_csv = target_dir / "malmem_evaluation.csv"
-        if eval_csv.exists():
-            eval_df = pd.read_csv(eval_csv)
-            eval_df.to_csv(csv_output_path, index=False)
-            eval_df.to_csv(comparison_output_path, index=False)
-            evaluation_summary["evaluation_results"] = eval_df.to_dict(orient="records")
-            report_lines.append("Loaded existing MalMem2022 evaluation results.")
-        else:
-            # Baseline metrics on dataset labels
-            metrics = compute_supervised_metrics(y_true=y_true, y_pred_binary=y_true)
-            res_row = {
-                "dataset": "MalMem2022",
-                "cohort_size": metrics.cohort_size,
-                "n_positives": metrics.n_positives,
-                "n_negatives": metrics.n_negatives,
-                "precision": metrics.precision,
-                "recall": metrics.recall,
-                "f1_score": metrics.f1,
-                "evaluation_type": "Supervised Binary Classification (Sample Level)",
-            }
-            res_df = pd.DataFrame([res_row])
-            res_df.to_csv(csv_output_path, index=False)
-            res_df.to_csv(comparison_output_path, index=False)
-            evaluation_summary["evaluation_results"] = [res_row]
-            report_lines.append(f"Computed MalMem2022 sample-level metrics across {len(df)} memory samples.")
+        # Summarize only predictions validated against the dataset hash,
+        # source-group split manifest, and exact held-out sample IDs.
+        metric_df, details = load_verified_metrics()
+        values = metric_df.set_index("metric")["value"]
+        res_row = {
+            "dataset": "MalMem2022",
+            "evaluation_type": "Source-isolated held-out sample classification",
+            "train_samples": details["train_samples"],
+            "test_samples": details["test_samples"],
+            "train_source_groups": details["train_source_groups"],
+            "test_source_groups": details["test_source_groups"],
+            "random_state": details["random_state"],
+            "dataset_sha256": str(metric_df["dataset_sha256"].iloc[0]),
+            "accuracy": float(values["Accuracy"]),
+            "precision": float(values["Precision"]),
+            "recall": float(values["Recall"]),
+            "f1_score": float(values["F1"]),
+            "true_negatives": details["tn"],
+            "false_positives": details["fp"],
+            "false_negatives": details["fn"],
+            "true_positives": details["tp"],
+        }
+        result_frame = pd.DataFrame([res_row])
+        result_frame.to_csv(csv_output_path, index=False)
+        result_frame.to_csv(comparison_output_path, index=False)
+        evaluation_summary["evaluation_results"] = [res_row]
+        report_lines.append(
+            "Calculated metrics from hash-verified, source-isolated held-out predictions."
+        )
 
     elif dataset_name == "OpTC":
         optc_pdf = PROJECT_ROOT / "datasets" / "OpTC" / "OpTCRedTeamGroundTruth.pdf"
@@ -165,8 +157,11 @@ def run_ground_truth_evaluation(
         res_row = {
             "dataset": "OpTC",
             "ground_truth_doc": str(optc_pdf),
-            "suitable_for_supervised_evaluation": True,
-            "status": "Ground-truth narrative defined in PDF; awaiting telemetry JSON ingestion.",
+            "suitable_for_supervised_evaluation": meta.suitable_for_supervised_evaluation,
+            "status": (
+                "Ground-truth narrative available; event-level telemetry and "
+                "label mapping are not ingested."
+            ),
         }
         res_df = pd.DataFrame([res_row])
         res_df.to_csv(csv_output_path, index=False)

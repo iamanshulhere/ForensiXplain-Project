@@ -83,14 +83,16 @@ def test_top_k_overlap_and_unique_selection_counts_are_valid():
     assert table["top_k_overlap_fused"].iloc[3] == TOP_K
 
 
-def test_output_files_are_written_without_unexpected_nan_or_infinity():
+def test_output_files_are_written_without_unexpected_nan_or_infinity(tmp_path):
     table = build_table7()
+    output_path = tmp_path / OUTPUT_PATH.name
+    report_path = tmp_path / REPORT_PATH.name
 
-    write_table7_outputs(table, OUTPUT_PATH, REPORT_PATH)
+    write_table7_outputs(table, output_path, report_path)
 
-    assert OUTPUT_PATH.exists()
-    assert REPORT_PATH.exists()
-    written = pd.read_csv(OUTPUT_PATH)
+    assert output_path.exists()
+    assert report_path.exists()
+    written = pd.read_csv(output_path)
     assert written.shape == table.shape
     assert not written.isna().any().any()
     numeric_columns = [
@@ -105,7 +107,7 @@ def test_output_files_are_written_without_unexpected_nan_or_infinity():
     for column in numeric_columns:
         assert np.isfinite(pd.to_numeric(written[column]).to_numpy()).all()
 
-    report = REPORT_PATH.read_text(encoding="utf-8")
+    report = report_path.read_text(encoding="utf-8")
     assert "does not measure detection accuracy" in report
     assert "unnormalized score-scale behavior" in report
 

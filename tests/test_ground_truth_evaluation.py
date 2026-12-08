@@ -166,10 +166,10 @@ def test_empty_negative_class():
     assert metrics.recall == 0.75
 
 
-def test_deterministic_ground_truth_evaluation():
+def test_deterministic_ground_truth_evaluation(tmp_path):
     """Test that ground-truth evaluation runs deterministically."""
-    summary1 = run_ground_truth_evaluation("M57-Jean")
-    summary2 = run_ground_truth_evaluation("M57-Jean")
+    summary1 = run_ground_truth_evaluation("M57-Jean", results_dir=tmp_path)
+    summary2 = run_ground_truth_evaluation("M57-Jean", results_dir=tmp_path)
 
     json1 = json.dumps(summary1, sort_keys=True)
     json2 = json.dumps(summary2, sort_keys=True)
@@ -177,7 +177,7 @@ def test_deterministic_ground_truth_evaluation():
     assert json1 == json2
 
 
-def test_no_accidental_modification_of_existing_outputs():
+def test_no_accidental_modification_of_existing_outputs(tmp_path):
     """Verify that existing M57-Jean fusion artifacts are unchanged."""
     fused_csv = RESULTS_DIR / "fused_anomalies.csv"
     fusion_report = RESULTS_DIR / "fusion_report.txt"
@@ -189,7 +189,7 @@ def test_no_accidental_modification_of_existing_outputs():
     hash_before_txt = hashlib.sha256(fusion_report.read_bytes()).hexdigest()
 
     # Run evaluation protocol
-    run_ground_truth_evaluation("M57-Jean")
+    run_ground_truth_evaluation("M57-Jean", results_dir=tmp_path)
 
     hash_after_csv = hashlib.sha256(fused_csv.read_bytes()).hexdigest()
     hash_after_txt = hashlib.sha256(fusion_report.read_bytes()).hexdigest()
@@ -252,10 +252,10 @@ def test_explicit_score_column_resolution_regression():
     assert not np.array_equal(ga_scores, fused_scores)
 
 
-def test_retrospective_disclosure_presence():
+def test_retrospective_disclosure_presence(tmp_path):
     """Verify that generated report text contains the retrospective scope disclosure section."""
-    run_ground_truth_evaluation("M57-Jean")
-    report_file = RESULTS_DIR / "ground_truth_evaluation_report.txt"
+    run_ground_truth_evaluation("M57-Jean", results_dir=tmp_path)
+    report_file = tmp_path / "ground_truth_evaluation_report.txt"
 
     assert report_file.exists()
     report_content = report_file.read_text(encoding="utf-8")
@@ -265,6 +265,98 @@ def test_retrospective_disclosure_presence():
     assert "causal detection" in report_content
     assert "online detection" in report_content
     assert "real-time detection" in report_content
+
+
+def test_malmem_without_predictions_does_not_report_label_copy_metrics(
+    tmp_path, monkeypatch
+):
+    from src.evaluation import ground_truth_evaluation as evaluation
+    from src.visualization import generate_figure13 as figure13
+
+    project_root = tmp_path / "project"
+    dataset_dir = project_root / "datasets" / "MalMem2022"
+    dataset_dir.mkdir(parents=True)
+    dataset_path = dataset_dir / "MalMem2022.csv"
+    pd.DataFrame({"Class": ["Benign", "Malware"]}).to_csv(
+        dataset_path, index=False
+    )
+    prediction_path = project_root / "results" / "MalMem2022" / "malmem_test_predictions.csv"
+    manifest_path = project_root / "results" / "MalMem2022" / "malmem_split_manifest.json"
+    monkeypatch.setattr(figure13, "DATASET_PATH", dataset_path)
+    monkeypatch.setattr(figure13, "PREDICTIONS_PATH", prediction_path)
+    monkeypatch.setattr(figure13, "SPLIT_MANIFEST_PATH", manifest_path)
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    pd.DataFrame([{"accuracy": 1.0, "precision": 1.0, "recall": 1.0, "f1": 1.0}]).to_csv(
+        output_dir / "malmem_evaluation.csv", index=False
+    )
+
+    with pytest.raises(FileNotFoundError, match="Verified MalMem Figure 13 input is missing"):
+        run_ground_truth_evaluation("MalMem2022", results_dir=output_dir)
+
+    assert not (output_dir / "ground_truth_evaluation.csv").exists()
+    assert not (output_dir / "model_comparison.csv").exists()
+
+
+def test_optc_is_not_marked_ready_without_event_telemetry(tmp_path, monkeypatch):
+    from src.evaluation import ground_truth_evaluation as evaluation
+
+    monkeypatch.setattr(evaluation, "PROJECT_ROOT", tmp_path / "project")
+    summary = run_ground_truth_evaluation("OpTC", results_dir=tmp_path / "output")
+
+    result = summary["evaluation_results"][0]
+    assert result["suitable_for_supervised_evaluation"] is False
+    assert "telemetry and label mapping are not ingested" in result["status"]
+
+
+def test_malmem_ground_truth_uses_hash_and_split_verified_predictions(
+    tmp_path, monkeypatch
+):
+    from src.evaluation import ground_truth_evaluation as evaluation
+    from src.visualization import generate_figure13 as figure13
+
+    dataset_path = tmp_path / "MalMem2022.csv"
+    dataset_path.write_text("fixture dataset\n", encoding="utf-8")
+    predictions_path = tmp_path / "malmem_test_predictions.csv"
+    pd.DataFrame(
+        {
+            "sample_id": ["s1", "s2", "s3", "s4"],
+            "source_id": ["b1", "b2", "m1", "m2"],
+            "split": ["test"] * 4,
+            "y_true": ["Benign", "Benign", "Malware", "Malware"],
+            "y_pred": ["Benign", "Malware", "Malware", "Malware"],
+        }
+    ).to_csv(predictions_path, index=False)
+    manifest_path = tmp_path / "malmem_split_manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "dataset_sha256": figure13._sha256(dataset_path),
+                "random_state": 42,
+                "split_group_column": "Filename",
+                "train_source_ids": ["tb", "tm"],
+                "test_source_ids": ["b1", "b2", "m1", "m2"],
+                "train_sample_ids": ["t1", "t2"],
+                "test_sample_ids": ["s1", "s2", "s3", "s4"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(figure13, "DATASET_PATH", dataset_path)
+    monkeypatch.setattr(figure13, "PREDICTIONS_PATH", predictions_path)
+    monkeypatch.setattr(figure13, "SPLIT_MANIFEST_PATH", manifest_path)
+    output_dir = tmp_path / "output"
+
+    summary = run_ground_truth_evaluation("MalMem2022", results_dir=output_dir)
+
+    result = summary["evaluation_results"][0]
+    assert result["train_samples"] == 2
+    assert result["test_samples"] == 4
+    assert result["accuracy"] == pytest.approx(0.75)
+    assert result["precision"] == pytest.approx(2 / 3)
+    assert result["recall"] == pytest.approx(1.0)
+    assert result["f1_score"] == pytest.approx(0.8)
+    assert (output_dir / "ground_truth_evaluation.csv").exists()
 
 
 def test_missing_model_file_handling():

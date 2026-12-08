@@ -3,6 +3,23 @@
 Audit date: 2026-12-09  
 Scope: saved results and source on feature/table7-baseline-comparison, with local main and fetched origin/feature/graph-validation compared where they contain alternate research code.
 
+## Completion-pass validation update
+
+This update supersedes the initial audit's implementation-state notes where stated below. Sections after this update retain the original artifact review and describe the findings before the code safeguards were added.
+
+- Removed the MalMem label-as-prediction fallback from `src/evaluation/ground_truth_evaluation.py`. A missing prediction-level evaluation now raises `FileNotFoundError` and does not write metrics.
+- OpTC's evaluation row now follows dataset registry readiness and reports telemetry/label mapping as absent.
+- `src/data/malmem_data.py` now refuses to split when source IDs do not support independent groups and prevents identical feature rows from crossing otherwise valid partitions.
+- The local ignored MalMem file SHA-256 is `cc7a637a174ffe797e0af0375bce3c09561f0dc8b8115c0a6292718034f5012a`. Inspection found 58,596 rows, 55 numeric features, and 29,298 benign rows whose `Filename` value is the single string `Benign`. Consequently this local export cannot produce a source-isolated holdout with both classes represented; no classifier was fit on it and no new MalMem metrics were generated.
+- `src/visualization/generate_figure13.py` now requires held-out predictions plus a split manifest with dataset hash, source group IDs, and sample IDs. It retains existing Figure 13 outputs untouched when those inputs are absent. The committed Figure 13 metrics remain unverified historical artifacts.
+- Normalization now fails on malformed present CSVs instead of silently dropping their observations, preserves the prior output if input processing fails, and parses nullable/integral PIDs without truncating fractional values.
+- The Streamlit dashboard has been integrated into the current branch. It reads current event-level artifacts, ranks within detector, and uses logical event IDs for explanation/evidence joins. It does not train or report MalMem metrics.
+- Saved M57 temporal scores/flags are regression-checked against an in-memory refit. Saved Figure 9 global SHAP values are regression-checked from the 47-row source CSV: `process_changed` 0.2772395530, `command_line_count` 0.2068992228, `child_count` 0.1888982366. The graph SHAP target still needs exact alignment with the final anomaly score.
+- The saved M57 outputs were not regenerated. No Phase 10 sensitivity sweep, full SHAP generation, MalMem model training, OpTC evaluation, or runtime benchmark was run. Current Table 9 remains incomplete and inconsistent; no runtime values are presented as verified.
+- No research manuscript is present. No manuscript text or research claims were invented.
+
+The full test result and repository/Git summary are recorded in `FINAL_COMPLETION_REPORT.md` after the final validation pass.
+
 ## Dataset suitability
 
 | Dataset | Labels and unit | Data available in this environment | What can be claimed |

@@ -237,9 +237,10 @@ def main():
         ].sum()
     )
 
-    normal_count = (
-        len(result) - anomaly_count
+    predicted_normal_count = int(
+        (~scoring_df["temporal_predicted_anomaly"]).sum()
     )
+    unscored_count = len(result) - len(scoring_df)
 
     print()
     print(
@@ -259,7 +260,11 @@ def main():
     )
 
     print(
-        f"Normal events: {normal_count}"
+        f"Predicted-normal scored events: {predicted_normal_count}"
+    )
+
+    print(
+        f"Unscored boundary events: {unscored_count}"
     )
 
     print(

@@ -6,6 +6,10 @@ Audited checkout: feature/table7-baseline-comparison at 0c6ea79 (2026-11-18)
 Comparison base: local main at 925bad6 (2026-09-07), 12 commits ahead of origin/main at 55a7cde  
 Fetched remote update: origin/feature/graph-validation advanced from b183c32 to 63019e0 (2026-11-17)
 
+## Completion-pass update
+
+The six audit reports were committed on `feature/table7-baseline-comparison` at `21cd6d6`. A later completion pass continued on that same branch. It added fail-closed normalization, MalMem/OpTC evaluation safeguards, a guarded Figure 13 generator, score/artifact regression checks, a Streamlit dashboard, and revised documentation. The final suite reports 160 passed and 2 dependency deprecation warnings. Research outputs under `results/` and derived case data under `data/` were not changed. See `FINAL_COMPLETION_REPORT.md` and `IMPLEMENTATION_STATUS.md` for current results and remaining blockers; the sections below preserve the original audit snapshot.
+
 ## Executive assessment
 
 The repository has substantial M57-Jean implementation and generated artifacts: normalization, timeline construction, temporal and graph features, Isolation Forest scoring, SHAP output, evidence attribution, score fusion, baseline comparison, ablation, and robustness sensitivity code. The current Table 7 output can be regenerated in memory from local saved inputs and matches its CSV and text report exactly. The six M57 model-pair comparison values also recalculate to the saved values at their displayed precision.

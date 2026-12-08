@@ -1,12 +1,21 @@
+import numpy as np
+import pandas as pd
+
+
 def test_malmem_evaluation_returns_expected_metrics():
-    from src.data.malmem_data import split_malmem_data
     from src.models.malmem_model import train_malmem_model
     from src.models.malmem_evaluation import evaluate_malmem_model
 
-    X_train, X_test, y_train, y_test = split_malmem_data(
-        test_size=0.2,
-        random_state=42,
+    rng = np.random.default_rng(7)
+    X_train = pd.DataFrame(
+        rng.normal(size=(96, 55)),
+        columns=[f"feature_{index}" for index in range(55)],
     )
+    y_train = pd.Series(
+        np.where(X_train["feature_0"] > 0, "Malware", "Benign")
+    )
+    X_test = X_train.iloc[:16].copy()
+    y_test = y_train.iloc[:16].copy()
 
     model = train_malmem_model(
         X_train,
