@@ -1,6 +1,6 @@
 # Codex Execution Plan and Milestones
 
-Status: completion pass finished on 2026-12-09; local commit is pending final staging review. The initial audit files are committed at `21cd6d6`; the implementation below is on the same branch. No branch was merged, no historical output was overwritten, and nothing was pushed.
+Status: completion pass finished on 2026-12-09 and committed locally at `857b4dc`. The initial audit files are committed at `21cd6d6`; the implementation is on the same branch. No branch was merged, no historical output was overwritten, and nothing was pushed.
 
 ## Milestone 0 — Verify starting state
 
@@ -37,7 +37,7 @@ Completed in source/tests:
 
 - Replaced the generic README with implementation/setup/data/reproduction limitations.
 - Updated `IMPLEMENTATION_STATUS.md` and `REMAINING_WORK.md`; this execution plan records the completed actions.
-- Completed final checks: reran the full suite after the Figure 13 generator update, `git diff --check` passed, and `git diff --name-only -- results data` returned no changed research outputs. Final diff review and staging are the remaining steps before the authorized local commit; no push is planned without approval.
+- Completed final checks: reran the full suite after the Figure 13 generator update, `git diff --check` passed, and `git diff --name-only -- results data` returned no changed research outputs. The reviewed changes are committed locally; no push was performed.
 - Runtime benchmarks, Phase 10 rerun, MalMem/OpTC supervised evaluation, and paper drafting remain blocked or deferred as detailed in `REMAINING_WORK.md`. No fabricated output was produced.
 
 ## Reproduction commands

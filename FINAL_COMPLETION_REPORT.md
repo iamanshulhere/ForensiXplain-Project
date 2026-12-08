@@ -8,6 +8,8 @@ Starting commit for this pass: `21cd6d6` (the audit reports commit)
 
 This pass repaired correctness defects that could create misleading results, added regression tests, integrated a read-only investigator dashboard into the active branch, and replaced the generic README with instructions tied to the current implementation. The work stopped where required evidence is unavailable. No model results were fabricated, and no existing research output under `results/` or case data under `data/` was rewritten.
 
+Estimated verified research-project completion: approximately **58% (±10 percentage points)**. This is a reasoned project estimate rather than a code-coverage metric. Core M57 components, safeguards, tests, and a dashboard are present; source provenance, defensible cross-dataset results, complete benchmark evidence, branch reconciliation, and the manuscript remain incomplete.
+
 ## Work completed
 
 - Normalization now raises on malformed existing evidence CSVs rather than silently dropping their observations. It writes normalized output atomically, parses nullable integral PIDs, rejects fractional/invalid PIDs, and keeps PID 0 valid in process relationships.
@@ -69,4 +71,4 @@ See `REMAINING_WORK.md` for source paths, acceptance conditions, and current rep
 
 - Branch used: `feature/table7-baseline-comparison`.
 - No remote branch was merged, no pull request was changed, and no push was performed.
-- Completion changes are local to the working branch. The final commit and worktree state are reported in the accompanying response after commit review.
+- Completion code is committed locally at `857b4dc` on `feature/table7-baseline-comparison`. The branch is ahead of `origin/feature/table7-baseline-comparison`; nothing was pushed. The worktree was clean immediately after the code commit.

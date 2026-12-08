@@ -1,6 +1,6 @@
 # Implementation Status
 
-Execution update: 2026-12-09. Active checkout: `feature/table7-baseline-comparison` at `21cd6d6` before the completion work is committed. The audit documents are historical findings; this file records verified status after the completion pass.
+Execution update: 2026-12-09. Active checkout: `feature/table7-baseline-comparison` after the completion pass. The audit documents retain initial branch findings where useful; this file records verified status after the code and documentation updates.
 
 ## Component status
 

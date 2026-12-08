@@ -25,7 +25,7 @@ The full test result and repository/Git summary are recorded in `FINAL_COMPLETIO
 | Dataset | Labels and unit | Data available in this environment | What can be claimed |
 |---|---|---|---|
 | M57-Jean | No independent event anomaly labels; process-start event unit | 1,701 normalized events, 94 timestamped observations, 47 logical process events; extracted Volatility CSVs are local but ignored | Retrospective unsupervised ranking, overlap, fusion behavior, and evidence traceability only. No supervised accuracy, precision, recall, F1, or ROC-AUC. |
-| MalMem2022 | Class labels at memory-sample level | Local 58,596-row CSV with 55 features, ignored by Git | A separate sample-level classifier is implemented. It is not event-level temporal/graph evaluation and does not establish cross-dataset transfer. The saved metrics are not validated by an output trace in the current branch. |
+| MalMem2022 | Class labels at memory-sample level | Local 58,596-row CSV with 55 features, ignored by Git; every benign row has the same generic `Filename` | A separate sample-level classifier is implemented. The guarded splitter refuses this local data because it cannot create a source-isolated two-class holdout. Historical saved metrics are unverified and do not establish cross-dataset transfer. |
 | OpTC | Attack narrative in ground-truth PDF; no aligned event labels in source | PDF is local and ignored; telemetry JSON is absent | No quantitative result. Ground-truth documentation without event telemetry and mapping is insufficient. |
 
 ## M57 metrics and cohort checks
@@ -66,17 +66,17 @@ The source and reports identify three limitations:
 
 These are future-context/full-cohort dependencies, not evidence of label leakage in M57 because M57 has no event labels. They prohibit a point-in-time or online detection interpretation. Isolation Forest models are fit and scored on the same case cohort; this is suitable for exploratory unsupervised ranking but does not provide held-out performance.
 
-For MalMem, labels are not included in the 55 model features by source design, and exact duplicate feature vectors are grouped together in the local split. A read-only run of the current split helper on the local CSV produced 46,877 training rows and 11,719 test rows, with no exact feature-vector overlap. However, the helper groups by features rather than Filename, and 121 filenames occur in both partitions; 51.4% of test rows have a filename also represented in training. The split is not source-isolated and is not a strong generalization test for samples originating from the same source. The source does not stratify labels by group.
+The completion-pass split helper verifies index alignment, class consistency within groups, at least two source groups per class, and disjoint source groups and exact duplicate feature rows across partitions. For the present local CSV, all 29,298 benign records share `Filename=Benign`; the helper therefore fails closed before training. No MalMem classifier was fit and no new metrics were produced. Earlier row-split counts and filename-overlap observations are historical audit evidence and do not describe the guarded current implementation.
 
-The unmerged graph-validation branch test expects 46,883 training rows, 11,713 test rows, accuracy 0.999915, precision 0.999831, recall 1.0, F1 0.999915, one false positive, and zero false negatives. The current local split helper on the available ignored dataset gives different row counts. The regression test was not run, and no classifier was fit during this audit. The discrepancy plus absent dataset version/hash means the saved Figure 13/Table 8 values are not reproducible evidence in the present repository state.
+The unmerged graph-validation branch test expects 46,883 training rows, 11,713 test rows, accuracy 0.999915, precision 0.999831, recall 1.0, F1 0.999915, one false positive, and zero false negatives. Those numbers are not reproduced in the present branch and are not evidence for a valid source-isolated test.
 
 ## MalMem artifact provenance and critical fallback
 
-On the active branch, src/visualization/generate_figure13.py writes the four published-looking metrics as constants. results/MalMem2022/figure13_malmem_metrics.csv contains accuracy 0.9999146, precision 0.9998307, recall 1.0, and F1 0.9999153. It does not store model predictions, confusion matrix, split IDs, or a fitted-model manifest.
+The historical `results/MalMem2022/figure13_malmem_metrics.csv` contains accuracy 0.9999146, precision 0.9998307, recall 1.0, and F1 0.9999153, but has no prediction-level trace or source-split manifest and remains unverified. The current `src/visualization/generate_figure13.py` no longer embeds these values. It requires held-out predictions plus a manifest binding dataset hash, train/test sample IDs, and disjoint source IDs; it computes metrics from those predictions and writes to versioned filenames. It refuses to write if evidence is missing. No replacement result has been generated.
 
-A model-backed generator, src/evaluation/generate_table8.py, exists only on fetched origin/feature/graph-validation and writes table8_malmem_evaluation.csv when run. That output is absent from the fetched branch tree. Its test hard-codes expected split counts and metrics, which differ from the local data split above. It has not been independently run here.
+The fetched `origin/feature/graph-validation` branch contains a model-backed generator and a regression test with expected split counts and metrics. Those expected values are not independently validated against the current dataset and should not be cited as current results.
 
-Separately, src/evaluation/ground_truth_evaluation.py has an unsafe fallback: if malmem_evaluation.csv is missing, it calls compute_supervised_metrics with y_pred_binary=y_true. This would evaluate labels against themselves. It must be removed or replaced with an explicit failure; it is not evidence for the Figure 13 result. The OpTC result row also sets suitable_for_supervised_evaluation to true while its own status says telemetry is awaiting ingestion.
+The label-as-prediction fallback in `src/evaluation/ground_truth_evaluation.py` is removed. MalMem evaluation now requires verified prediction-level inputs, and OpTC readiness follows the registry; telemetry and label mapping remain absent. Regression tests cover both safeguards.
 
 ## Cross-dataset evaluation
 
@@ -109,7 +109,7 @@ The active branch has raw results/M57-Jean/table9_runtime_memory.csv and paper-r
 | Graph anomaly detection | 3.304 s | 3.348 s |
 | SHAP explanation | 153.152 s | 138.683 s |
 
-No run IDs, repetition count, aggregation rule, or explanation for the paired values are recorded. Raw memory is 4.18 MB for all six rows. The profiler samples the stage process every 50 ms, omits joblib child processes, and can miss brief peaks. psutil is used by scripts/benchmark_table9.py but is absent from requirements.txt. The paper-ready table sets memory to N/R. The script omits timeline reconstruction, graph feature engineering, graph SHAP, attribution, fusion, and reporting; its SHAP stage is temporal only. The fetched graph-validation branch replaces this table family with N/A rows, so the branch history contains conflicting measurement claims.
+No run IDs, repetition count, aggregation rule, or explanation for the paired values are recorded. Raw memory is 4.18 MB for all six rows. The profiler samples the stage process every 50 ms, omits joblib child processes, and can miss brief peaks. `psutil` is now declared in `requirements.txt`. The paper-ready table sets memory to N/R. The script omits timeline reconstruction, graph feature engineering, graph SHAP, attribution, fusion, and reporting; its SHAP stage is temporal only. The fetched graph-validation branch replaces this table family with N/A rows, so the branch history contains conflicting measurement claims.
 
 ## Paper consistency
 
@@ -123,4 +123,4 @@ Read-only arithmetic check for the active Table 7 result:
 
 This check was executed in memory and passed. It does not fit a model or write a file.
 
-Model comparison metrics can be recalculated from saved inputs with src.evaluation.model_comparison.load_and_compare_models, as performed in this audit. Re-running anomaly models, SHAP, ablation, robustness, or runtime is deferred; see CODEX_EXECUTION_PLAN.md. No tests were run.
+Model comparison metrics can be recalculated from saved inputs with `src.evaluation.model_comparison.load_and_compare_models`. The completion pass also ran `python -m pytest -q` (160 passed, 2 protobuf dependency deprecation warnings), plus read-only regression checks for saved temporal scores and Figure 9 values. Re-running full SHAP generation, ablation, robustness, runtime, and MalMem/OpTC supervised experiments is deferred; see `CODEX_EXECUTION_PLAN.md` and `REMAINING_WORK.md`.
